@@ -8,6 +8,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 
+from .command_bundles import inline_beep_mute_scope
 from .config_settings import capabilities_for_entry
 from .const import COMMAND_NOT_SENT_MESSAGE, LOGGER
 from .entity import TclUdpEntity
@@ -189,11 +190,19 @@ class TclUdpSwitch(TclUdpEntity, SwitchEntity):
         """Route switch actions to the matching client setter."""
         client = _device_api(self.coordinator)
         method_name = f"async_set_{self._data_key}"
-        if hasattr(client, method_name):
-            command_id = await getattr(client, method_name)(enabled=enabled)
-        else:
-            command_id = await client.async_set_feature(self._data_key, enabled=enabled)
         context = getattr(self, "_context", None)
+        mute_beep = False
+        if self._data_key not in {"beep", "beep_temperature"}:
+            checker = getattr(self.coordinator, "should_mute_command", None)
+            if callable(checker):
+                mute_beep = bool(checker(context))
+        with inline_beep_mute_scope(mute=mute_beep):
+            if hasattr(client, method_name):
+                command_id = await getattr(client, method_name)(enabled=enabled)
+            else:
+                command_id = await client.async_set_feature(
+                    self._data_key, enabled=enabled
+                )
         await _async_after_command(
             self.coordinator,
             command_id,

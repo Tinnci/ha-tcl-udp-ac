@@ -326,6 +326,16 @@
       "fresh_air_percentage": {
         "name": "新风百分比"
       }
+    },
+    "select": {
+      "beep_policy": {
+        "name": "提示音策略",
+        "state": {
+          "always_on": "始终允许",
+          "silent_automations": "自动化静音",
+          "always_silent": "全天静音"
+        }
+      }
     }
   }
 }

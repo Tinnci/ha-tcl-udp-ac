@@ -60,6 +60,7 @@ def install_homeassistant_stubs() -> None:
     sensor = types.ModuleType("homeassistant.components.sensor")
     binary_sensor = types.ModuleType("homeassistant.components.binary_sensor")
     number = types.ModuleType("homeassistant.components.number")
+    select = types.ModuleType("homeassistant.components.select")
     switch = types.ModuleType("homeassistant.components.switch")
     diagnostics = types.ModuleType("homeassistant.components.diagnostics")
     config_entries = types.ModuleType("homeassistant.config_entries")
@@ -73,6 +74,7 @@ def install_homeassistant_stubs() -> None:
     issue_registry = types.ModuleType("homeassistant.helpers.issue_registry")
     entity = types.ModuleType("homeassistant.helpers.entity")
     event = types.ModuleType("homeassistant.helpers.event")
+    restore_state = types.ModuleType("homeassistant.helpers.restore_state")
     loader = types.ModuleType("homeassistant.loader")
 
     def _async_redact_data(value, keys):
@@ -118,6 +120,7 @@ def install_homeassistant_stubs() -> None:
         BINARY_SENSOR = "binary_sensor"
         CLIMATE = "climate"
         NUMBER = "number"
+        SELECT = "select"
         SWITCH = "switch"
         SENSOR = "sensor"
 
@@ -147,6 +150,7 @@ def install_homeassistant_stubs() -> None:
 
     class DataUpdateCoordinator:
         def __init__(self, **kwargs):
+            self.hass = kwargs.get("hass")
             self.config_entry = kwargs.get("config_entry")
             self.data = None
 
@@ -231,6 +235,20 @@ def install_homeassistant_stubs() -> None:
     class NumberEntity:
         entity_id = "number.tcl_ac_control"
 
+    class SelectEntity:
+        entity_id = "select.tcl_ac_beep_policy"
+        available = True
+        state_attributes = None
+        extra_state_attributes = None
+
+        @property
+        def state(self):
+            return getattr(self, "current_option", None)
+
+    class RestoreEntity:
+        async def async_get_last_state(self):
+            return None
+
     class DeviceInfo(dict):
         pass
 
@@ -255,6 +273,8 @@ def install_homeassistant_stubs() -> None:
     binary_sensor.BinarySensorDeviceClass = BinarySensorDeviceClass
     binary_sensor.BinarySensorEntity = BinarySensorEntity
     number.NumberEntity = NumberEntity
+    select.SelectEntity = SelectEntity
+    restore_state.RestoreEntity = RestoreEntity
 
     const.ATTR_TEMPERATURE = "temperature"
     const.Platform = Platform
@@ -290,6 +310,7 @@ def install_homeassistant_stubs() -> None:
     sys.modules["homeassistant.components.climate"] = climate
     sys.modules["homeassistant.components.binary_sensor"] = binary_sensor
     sys.modules["homeassistant.components.number"] = number
+    sys.modules["homeassistant.components.select"] = select
     sys.modules["homeassistant.components.sensor"] = sensor
     sys.modules["homeassistant.components.switch"] = switch
     sys.modules["homeassistant.components.diagnostics"] = diagnostics
@@ -303,4 +324,5 @@ def install_homeassistant_stubs() -> None:
     sys.modules["homeassistant.helpers.issue_registry"] = issue_registry
     sys.modules["homeassistant.helpers.update_coordinator"] = update_coordinator
     sys.modules["homeassistant.helpers.entity"] = entity
+    sys.modules["homeassistant.helpers.restore_state"] = restore_state
     sys.modules["homeassistant.loader"] = loader

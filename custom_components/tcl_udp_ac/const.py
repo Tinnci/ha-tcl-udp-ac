@@ -122,3 +122,13 @@ FAN_AUTO = "auto"
 # Swing/Boolean values
 VALUE_ON = "on"
 VALUE_OFF = "off"
+
+# Beep policy options exposed via select.<ac>_beep_policy
+BEEP_POLICY_ALWAYS_ON = "always_on"
+BEEP_POLICY_SILENT_AUTOMATIONS = "silent_automations"
+BEEP_POLICY_ALWAYS_SILENT = "always_silent"
+BEEP_POLICIES = (
+    BEEP_POLICY_ALWAYS_ON,
+    BEEP_POLICY_SILENT_AUTOMATIONS,
+    BEEP_POLICY_ALWAYS_SILENT,
+)

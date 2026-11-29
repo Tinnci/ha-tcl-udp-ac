@@ -8,6 +8,7 @@ from homeassistant.components.number import NumberEntity
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 
+from .command_bundles import inline_beep_mute_scope
 from .config_settings import capabilities_for_entry
 from .const import COMMAND_NOT_SENT_MESSAGE
 from .entity import TclUdpEntity
@@ -65,7 +66,13 @@ class TclUdpNumber(TclUdpEntity, NumberEntity):
         """Set the numeric property and confirm it through refreshed state."""
         runtime = self.coordinator.config_entry.runtime_data
         client: Any = getattr(runtime, "session", None) or runtime.client
-        command_id = await client.async_set_number(self._capability.data_key, value)
+        context = getattr(self, "_context", None)
+        checker = getattr(self.coordinator, "should_mute_command", None)
+        mute_beep = bool(checker(context)) if callable(checker) else False
+        with inline_beep_mute_scope(mute=mute_beep):
+            command_id = await client.async_set_number(
+                self._capability.data_key, value
+            )
         confirm = getattr(self.coordinator, "async_confirm_pending_command", None)
         if confirm is not None and command_id is not None:
             await confirm(command_id=command_id)
@@ -73,7 +80,6 @@ class TclUdpNumber(TclUdpEntity, NumberEntity):
             reporter = getattr(
                 self.coordinator, "async_report_command_delivery_failure", None
             )
-            context = getattr(self, "_context", None)
             if reporter is not None and await reporter(
                 entity_id=self.entity_id,
                 context_id=getattr(context, "id", None),

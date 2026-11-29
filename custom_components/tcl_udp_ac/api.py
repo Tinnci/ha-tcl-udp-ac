@@ -18,8 +18,11 @@ from .command_bundles import (
     CommandTransport,
     TransportAttempt,
     TransportDelivery,
+    is_inline_beep_mute_active,
 )
 from .const import (
+    BEEP_POLICY_ALWAYS_ON,
+    BEEP_POLICY_ALWAYS_SILENT,
     DEFAULT_CLOUD_ACCEPT,
     DEFAULT_CLOUD_ACCEPT_ENCODING,
     DEFAULT_CLOUD_ACCEPT_LANGUAGE,
@@ -1213,6 +1216,19 @@ class TclUdpApiClient:
         )
         self._cloud_sequence = 0
         self._token_manager: Any = None
+        self._beep_policy: str = BEEP_POLICY_ALWAYS_ON
+
+    def set_beep_policy(self, policy: str) -> None:
+        """Update the configured beep policy used for outbound commands."""
+        self._beep_policy = policy
+
+    def _should_inline_mute_beep(self) -> bool:
+        """Return True when outbound control bundles should inline-mute beeps."""
+        return (
+            is_inline_beep_mute_active()
+            or getattr(self, "_beep_policy", BEEP_POLICY_ALWAYS_ON)
+            == BEEP_POLICY_ALWAYS_SILENT
+        )
 
     def set_token_manager(self, token_manager: Any) -> None:
         """Attach the credential facade after runtime construction."""
@@ -1412,6 +1428,10 @@ class TclUdpApiClient:
         self, bundle: TclCommandBundle
     ) -> CommandReceipt:
         """Send a profile-built grouped command bundle."""
+        if self._should_inline_mute_beep():
+            profile = getattr(self, "_protocol_profile", None)
+            if profile is not None and hasattr(profile, "apply_inline_beep_mute"):
+                bundle = profile.apply_inline_beep_mute(bundle)
         if bundle.transport == CommandTransport.TSL_PROPERTY:
             sent = await self._async_cloud_request(
                 lambda: self._cloud.async_send_tsl_property_bundle(bundle)
@@ -1453,6 +1473,12 @@ class TclUdpApiClient:
         ]
         if power and mode_str:
             items.append(("BaseMode", mode_str))
+        if self._should_inline_mute_beep():
+            profile = getattr(self, "_protocol_profile", resolve_protocol_driver(None))
+            if "beep" in profile.capabilities.switches and all(
+                key != "BeepEnable" for key, _value in items
+            ):
+                items.append(("BeepEnable", "0"))
         delivery = await self.async_send_commands(items)
         expected_status: dict[str, Any] = {"power": power}
         if power and mode_str:

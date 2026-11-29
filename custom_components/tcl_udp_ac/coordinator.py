@@ -12,14 +12,23 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import TclUdpApiClientError
-from .const import DOMAIN, LOGGER
-from .log_utils import log_error
+from .config_settings import capabilities_for_entry
+from .const import (
+    BEEP_POLICIES,
+    BEEP_POLICY_ALWAYS_ON,
+    BEEP_POLICY_ALWAYS_SILENT,
+    BEEP_POLICY_SILENT_AUTOMATIONS,
+    DOMAIN,
+    LOGGER,
+)
+from .log_utils import log_error, log_info, log_warning
 
 COMMAND_CONFIRMATION_TIMEOUT = 30.0
 COMMAND_FOREGROUND_CONFIRMATION_TIMEOUT = 2.5
 COMMAND_CONFIRMATION_INTERVAL = 2.0
 COMMAND_CONFIRMATION_BACKOFF = (0.35, 0.5, 0.8, 1.2, 1.5, 2.0)
 ENERGY_STATS_MIN_INTERVAL = 600.0
+BEEP_DRIFT_GUARD_COOLDOWN = 120.0
 COMMAND_EVENT = f"{DOMAIN}_command_result"
 COMMAND_REPAIR_ISSUE_ID = "command_not_confirmed"
 COMMAND_NOT_SENT_ISSUE_ID = "command_not_sent"
@@ -33,6 +42,111 @@ class TclUdpDataUpdateCoordinator(DataUpdateCoordinator):
     """Class to manage fetching data from the API."""
 
     config_entry: TclUdpConfigEntry
+
+    @property
+    def beep_policy(self) -> str:
+        """Return the active beep policy for this device."""
+        return getattr(self, "_beep_policy", BEEP_POLICY_ALWAYS_ON)
+
+    def set_beep_policy(self, policy: str) -> None:
+        """Set and propagate the active beep policy."""
+        if policy not in BEEP_POLICIES:
+            msg = f"Unsupported beep policy: {policy}"
+            raise ValueError(msg)
+        changed = policy != self.beep_policy
+        self._beep_policy = policy
+        if changed:
+            # Allow an immediate drift correction check right after switching policy.
+            self._last_beep_guard_at = -BEEP_DRIFT_GUARD_COOLDOWN
+        entry = getattr(self, "config_entry", None)
+        runtime = getattr(entry, "runtime_data", None)
+        client = getattr(runtime, "client", None)
+        if client is not None and hasattr(client, "set_beep_policy"):
+            client.set_beep_policy(policy)
+        if (
+            changed
+            and getattr(self, "data", None) is not None
+            and hasattr(self, "async_update_listeners")
+        ):
+            self.async_update_listeners()
+
+    def should_mute_command(self, context: Any | None = None) -> bool:
+        """Return True if a command issued with *context* must inline-mute beeps."""
+        policy = self.beep_policy
+        if policy == BEEP_POLICY_ALWAYS_SILENT:
+            return True
+        if policy == BEEP_POLICY_SILENT_AUTOMATIONS:
+            return context is not None and (
+                getattr(context, "parent_id", None) == "roommind"
+                or getattr(context, "user_id", None) is None
+            )
+        return False
+
+    def _maybe_schedule_beep_drift_guard(
+        self, status: Mapping[str, Any] | None
+    ) -> None:
+        """Re-mute device beep if hardware drifted to ON while always_silent."""
+        if not status or self.beep_policy != BEEP_POLICY_ALWAYS_SILENT:
+            return
+        entry = getattr(self, "config_entry", None)
+        if entry is None:
+            return
+        switches = capabilities_for_entry(entry).switches
+        if "beep" not in switches:
+            return
+        need_beep = status.get("beep") is True
+        need_temp_beep = (
+            "beep_temperature" in switches and status.get("beep_temperature") is True
+        )
+        if not need_beep and not need_temp_beep:
+            return
+        task = getattr(self, "_beep_guard_task", None)
+        if task is not None and not task.done():
+            return
+        now = time.monotonic()
+        last_at = getattr(self, "_last_beep_guard_at", -BEEP_DRIFT_GUARD_COOLDOWN)
+        if now - last_at < BEEP_DRIFT_GUARD_COOLDOWN:
+            return
+        hass = getattr(self, "hass", None)
+        create_task = getattr(hass, "async_create_task", None)
+        if not callable(create_task):
+            return
+        self._last_beep_guard_at = now
+        self._beep_guard_task = create_task(
+            self._async_enforce_silent_beep(
+                mute_beep=need_beep,
+                mute_temp_beep=need_temp_beep,
+            )
+        )
+
+    async def _async_enforce_silent_beep(
+        self, *, mute_beep: bool, mute_temp_beep: bool
+    ) -> None:
+        """Send bounded mute command(s) when always_silent detects hardware drift."""
+        entry = getattr(self, "config_entry", None)
+        runtime = getattr(entry, "runtime_data", None)
+        if runtime is None:
+            return
+        client = getattr(runtime, "session", None) or getattr(runtime, "client", None)
+        if client is None:
+            return
+        log_info(
+            LOGGER,
+            "beep_drift_guard_muting",
+            mute_beep=mute_beep,
+            mute_temp_beep=mute_temp_beep,
+        )
+        try:
+            if mute_beep:
+                await client.async_set_beep(enabled=False)
+            if mute_temp_beep:
+                await client.async_set_feature("beep_temperature", enabled=False)
+        except Exception as err:  # noqa: BLE001
+            log_warning(
+                LOGGER,
+                "beep_drift_guard_failed",
+                error=str(err),
+            )
 
     @staticmethod
     def _value_matches(expected: Any, actual: Any, tolerance: float = 0.15) -> bool:
@@ -240,6 +354,7 @@ class TclUdpDataUpdateCoordinator(DataUpdateCoordinator):
                 else:
                     status = dict(status)
                     status["energy_statistics"] = stats
+        self._maybe_schedule_beep_drift_guard(status)
         return status
 
     def _get_status_update_event(self) -> asyncio.Event:
@@ -260,6 +375,10 @@ class TclUdpDataUpdateCoordinator(DataUpdateCoordinator):
 
     async def async_cancel_confirmation_tasks(self) -> None:
         """Cancel any active background command confirmation tasks."""
+        guard_task = getattr(self, "_beep_guard_task", None)
+        if guard_task is not None and not guard_task.done():
+            guard_task.cancel()
+            await asyncio.gather(guard_task, return_exceptions=True)
         tasks = getattr(self, "_background_confirmation_tasks", None)
         if not tasks:
             return
@@ -604,3 +723,4 @@ class TclUdpDataUpdateCoordinator(DataUpdateCoordinator):
         # Update coordinator data and notify listeners
         self.async_set_updated_data(status)
         self._get_status_update_event().set()
+        self._maybe_schedule_beep_drift_guard(status)

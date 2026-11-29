@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from .command_bundles import CaptureEvidence, CommandTransport, TclCommandBundle
@@ -542,6 +542,34 @@ class ProtocolProfile:
         """Reject numeric controls not described by this profile."""
         msg = f"Unsupported numeric control: {data_key}"
         raise UnsupportedModeError(msg)
+
+    def apply_inline_beep_mute(self, bundle: TclCommandBundle) -> TclCommandBundle:
+        """Return a bundle copy with beep-off fields injected atomically."""
+        if (
+            bundle.intent in {"switch:beep", "switch:beep_temperature"}
+            or "beep" not in self.capabilities.switches
+        ):
+            return bundle
+
+        if bundle.transport == CommandTransport.LEGACY_XML:
+            if "beepEn" in bundle.payload:
+                return bundle
+            return replace(bundle, payload={**bundle.payload, "beepEn": "0"})
+
+        if bundle.transport == CommandTransport.TSL_PROPERTY:
+            extra: dict[str, Any] = {}
+            if "beepSwitch" not in bundle.payload:
+                extra["beepSwitch"] = 0
+            if (
+                "beep_temperature" in self.capabilities.switches
+                and "beepTempEn" not in bundle.payload
+            ):
+                extra["beepTempEn"] = 0
+            if not extra:
+                return bundle
+            return replace(bundle, payload={**bundle.payload, **extra})
+
+        return bundle
 
 
 class Legacy2743138Profile(ProtocolProfile):

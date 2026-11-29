@@ -326,6 +326,16 @@
       "fresh_air_percentage": {
         "name": "Fresh air percentage"
       }
+    },
+    "select": {
+      "beep_policy": {
+        "name": "Política de pitidos",
+        "state": {
+          "always_on": "Siempre activo",
+          "silent_automations": "Automatizaciones silenciosas",
+          "always_silent": "Siempre silencioso"
+        }
+      }
     }
   }
 }

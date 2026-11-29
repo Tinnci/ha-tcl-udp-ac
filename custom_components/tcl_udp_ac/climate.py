@@ -21,8 +21,10 @@ from homeassistant.components.climate import (
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.exceptions import HomeAssistantError
 
+from .command_bundles import inline_beep_mute_scope
 from .config_settings import capabilities_for_entry, entry_value
 from .const import (
+    BEEP_POLICY_ALWAYS_ON,
     COMMAND_NOT_SENT_MESSAGE,
     CONF_ENABLE_AUTO_MODE,
     CONF_ENABLE_FAN_ONLY_MODE,
@@ -203,6 +205,13 @@ class TclUdpClimate(TclUdpEntity, ClimateEntity):
         """Return profile capabilities for this config entry."""
         return capabilities_for_entry(self.coordinator.config_entry)
 
+    def _should_mute_beep(self) -> bool:
+        """Return True if the active HA context should inline-mute AC beeps."""
+        checker = getattr(self.coordinator, "should_mute_command", None)
+        if not callable(checker):
+            return False
+        return bool(checker(getattr(self, "_context", None)))
+
     async def _async_after_device_command(self, command_id: str | None) -> None:
         """Confirm a command with its HA entity and service-call context."""
         context = getattr(self, "_context", None)
@@ -309,6 +318,10 @@ class TclUdpClimate(TclUdpEntity, ClimateEntity):
             "hvac_action_is_estimated": False,
             "target_temp_step_c": capabilities.target_temp_step_c,
             "target_temp_tolerance_c": capabilities.target_temp_tolerance_c,
+            "beep_policy": getattr(
+                self.coordinator, "beep_policy", BEEP_POLICY_ALWAYS_ON
+            ),
+            "silent_control_supported": "beep" in capabilities.switches,
         }
         snapshot = self._state_snapshot()
         if snapshot is not None:
@@ -368,7 +381,8 @@ class TclUdpClimate(TclUdpEntity, ClimateEntity):
             and current_mode in (HVACMode.COOL, HVACMode.HEAT)
             and (hvac_mode is None or hvac_mode == current_mode)
         ):
-            command_id = await client.async_set_temperature(float(temperature))
+            with inline_beep_mute_scope(mute=self._should_mute_beep()):
+                command_id = await client.async_set_temperature(float(temperature))
             await self._async_after_device_command(command_id)
             return
 
@@ -379,7 +393,8 @@ class TclUdpClimate(TclUdpEntity, ClimateEntity):
                 return
 
             if ha_mode == HVACMode.OFF:
-                command_id = await client.async_set_power(power=False)
+                with inline_beep_mute_scope(mute=self._should_mute_beep()):
+                    command_id = await client.async_set_power(power=False)
                 await self._async_after_device_command(command_id)
                 return
 
@@ -392,10 +407,11 @@ class TclUdpClimate(TclUdpEntity, ClimateEntity):
                 if temperature is not None
                 else self._target_temp_value()
             )
-            command_id = await client.async_set_mode_profile(
-                udp_mode,
-                target_temperature=target_temperature,
-            )
+            with inline_beep_mute_scope(mute=self._should_mute_beep()):
+                command_id = await client.async_set_mode_profile(
+                    udp_mode,
+                    target_temperature=target_temperature,
+                )
             await self._async_after_device_command(command_id)
             return
 
@@ -408,14 +424,16 @@ class TclUdpClimate(TclUdpEntity, ClimateEntity):
             )
             udp_mode = HVAC_MODE_MAP.get(self.hvac_mode)
             if self.hvac_mode != HVACMode.OFF and udp_mode is not None:
-                command_id = await client.async_set_mode_profile(
-                    udp_mode,
-                    target_temperature=float(temperature),
-                )
+                with inline_beep_mute_scope(mute=self._should_mute_beep()):
+                    command_id = await client.async_set_mode_profile(
+                        udp_mode,
+                        target_temperature=float(temperature),
+                    )
                 await self._async_after_device_command(command_id)
                 return
 
-            command_id = await client.async_set_temperature(float(temperature))
+            with inline_beep_mute_scope(mute=self._should_mute_beep()):
+                command_id = await client.async_set_temperature(float(temperature))
             await self._async_after_device_command(command_id)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
@@ -429,16 +447,18 @@ class TclUdpClimate(TclUdpEntity, ClimateEntity):
         client = _device_api(self.coordinator)
 
         if hvac_mode == HVACMode.OFF:
-            command_id = await client.async_set_power(power=False)
+            with inline_beep_mute_scope(mute=self._should_mute_beep()):
+                command_id = await client.async_set_power(power=False)
         else:
             udp_mode = HVAC_MODE_MAP.get(hvac_mode)
             is_on = bool(self.coordinator.data and self.coordinator.data.get("power"))
 
             if not is_on or udp_mode is not None:
-                command_id = await client.async_set_mode_profile(
-                    udp_mode,
-                    target_temperature=self._target_temp_value(),
-                )
+                with inline_beep_mute_scope(mute=self._should_mute_beep()):
+                    command_id = await client.async_set_mode_profile(
+                        udp_mode,
+                        target_temperature=self._target_temp_value(),
+                    )
             else:
                 command_id = None
 
@@ -459,7 +479,8 @@ class TclUdpClimate(TclUdpEntity, ClimateEntity):
             fan_mode if fan_mode in self._attr_fan_modes else None,
         )
         if speed_val is not None:
-            command_id = await client.async_set_fan_speed(speed_val)
+            with inline_beep_mute_scope(mute=self._should_mute_beep()):
+                command_id = await client.async_set_fan_speed(speed_val)
             await self._async_after_device_command(command_id)
 
     async def async_set_swing_mode(self, swing_mode: str) -> None:
@@ -475,9 +496,10 @@ class TclUdpClimate(TclUdpEntity, ClimateEntity):
         vertical = swing_mode in (SWING_VERTICAL, SWING_BOTH)
         horizontal = swing_mode in (SWING_HORIZONTAL, SWING_BOTH)
 
-        command_id = await client.async_set_swing(
-            vertical=vertical, horizontal=horizontal
-        )
+        with inline_beep_mute_scope(mute=self._should_mute_beep()):
+            command_id = await client.async_set_swing(
+                vertical=vertical, horizontal=horizontal
+            )
         await self._async_after_device_command(command_id)
 
     async def async_turn_on(self) -> None:

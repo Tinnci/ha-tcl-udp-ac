@@ -2,12 +2,33 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import contextlib
+from collections.abc import Iterator, Mapping
+from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
+
+_INLINE_BEEP_MUTE: ContextVar[bool] = ContextVar(
+    "tcl_udp_ac_inline_beep_mute", default=False
+)
+
+
+def is_inline_beep_mute_active() -> bool:
+    """Return True when the active command scope requests inline beep mute."""
+    return bool(_INLINE_BEEP_MUTE.get())
+
+
+@contextlib.contextmanager
+def inline_beep_mute_scope(*, mute: bool) -> Iterator[None]:
+    """Propagate whether outbound commands in this async context mute beeps."""
+    token = _INLINE_BEEP_MUTE.set(bool(mute))
+    try:
+        yield
+    finally:
+        _INLINE_BEEP_MUTE.reset(token)
 
 
 class VerificationPolicy(StrEnum):

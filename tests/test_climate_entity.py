@@ -395,6 +395,8 @@ class ClimateEntityTest(unittest.TestCase):
                 "hvac_action_is_estimated": False,
                 "target_temp_step_c": 0.5,
                 "target_temp_tolerance_c": 0.25,
+                "beep_policy": "always_on",
+                "silent_control_supported": True,
             },
         )
 

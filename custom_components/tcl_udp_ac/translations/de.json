@@ -326,6 +326,16 @@
       "fresh_air_percentage": {
         "name": "Fresh air percentage"
       }
+    },
+    "select": {
+      "beep_policy": {
+        "name": "Signalton-Richtlinie",
+        "state": {
+          "always_on": "Immer aktiv",
+          "silent_automations": "Stille Automationen",
+          "always_silent": "Immer stumm"
+        }
+      }
     }
   }
 }

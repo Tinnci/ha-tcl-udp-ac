@@ -38,6 +38,10 @@ _RECEIPT_ATTRIBUTES = frozenset(
 class TclUdpEntity(CoordinatorEntity[TclUdpDataUpdateCoordinator]):
     """TclUdpEntity class."""
 
+    _unrecorded_attributes = _RECEIPT_ATTRIBUTES | frozenset(
+        {"tsl_query_time", "beep_policy", "silent_control_supported"}
+    )
+
     def __init__(self, coordinator: TclUdpDataUpdateCoordinator) -> None:
         """Initialize."""
         super().__init__(coordinator)
