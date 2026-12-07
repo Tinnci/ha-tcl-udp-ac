@@ -1,6 +1,6 @@
 # Compatibility list; development and CI use pyproject.toml and uv.lock.
 aiohttp>=3.13.0
-cryptography>=50.0.0,<51
+cryptography>=50.0.0,<52
 pytest>=8.0.0
 ruff==0.16.10
 voluptuous>=0.15.2
