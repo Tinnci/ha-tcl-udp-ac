@@ -12,6 +12,7 @@ from .tcl_crypto import decode_jwt_claims
 
 # The app refreshes once the access token passes 70% of its lifetime.
 _REFRESH_FRACTION = 0.7
+REFRESH_TOKEN_EXPIRY_WARN_SECONDS = 7 * 86400
 
 
 def _exp_iat(token: str) -> tuple[int, int] | None:
@@ -49,6 +50,17 @@ def refresh_token_expired(token: str, now: float) -> bool:
         return True
     exp, _iat = parsed
     return exp < now
+
+
+def refresh_token_seconds_remaining(token: str, now: float) -> float | None:
+    """Return remaining seconds until refresh token expiry, or None if unparseable."""
+    if not token:
+        return None
+    parsed = _exp_iat(token)
+    if parsed is None:
+        return None
+    exp, _iat = parsed
+    return float(exp) - now
 
 
 def access_token_expired(token: str, now: float) -> bool:

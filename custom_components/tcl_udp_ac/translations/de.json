@@ -152,6 +152,10 @@
     "command_not_sent": {
       "title": "TCL-AC-Befehl konnte nicht gesendet werden",
       "description": "Weder der lokale UDP-Transport noch TCL+ Cloud hat den Befehl angenommen. Prüfe Netzwerk und Cloud-Verfügbarkeit und lade anschließend die Integrationsdiagnose herunter."
+    },
+    "refresh_token_expiring": {
+      "title": "TCL+ Anmelde-Token läuft bald ab ({days_remaining} Tage übrig)",
+      "description": "Das TCL+ Cloud-Refresh-Token für {entry_title} läuft in etwa {days_remaining} Tag(en) ab. Bitte unter Einstellungen -> Geräte & Dienste -> TCL UDP AC erneut anmelden. Diese Warnung kann ignoriert werden."
     }
   },
   "options": {

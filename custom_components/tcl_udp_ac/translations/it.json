@@ -152,6 +152,10 @@
     "command_not_sent": {
       "title": "Impossibile inviare il comando del climatizzatore TCL",
       "description": "Né il trasporto UDP locale né il cloud TCL+ hanno accettato il comando. Controlla rete e disponibilità del cloud, quindi scarica la diagnostica dell'integrazione."
+    },
+    "refresh_token_expiring": {
+      "title": "Il token di accesso TCL+ scadrà presto ({days_remaining} giorni rimasti)",
+      "description": "Il refresh_token cloud TCL+ per {entry_title} scadrà tra circa {days_remaining} giorno/i. Esegui nuovamente l'autenticazione in Impostazioni -> Dispositivi e servizi -> TCL UDP AC. Questo avviso può essere ignorato."
     }
   },
   "options": {

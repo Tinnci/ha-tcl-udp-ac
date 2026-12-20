@@ -152,6 +152,10 @@
     "command_not_sent": {
       "title": "无法发送 TCL 空调命令",
       "description": "本地 UDP 和 TCL+ 云端均未接受该命令。请检查网络和云服务可用性，然后下载集成诊断信息以查看各传输方式的尝试结果。"
+    },
+    "refresh_token_expiring": {
+      "title": "TCL+ 登录凭证即将过期（剩余 {days_remaining} 天）",
+      "description": "{entry_title} 的 TCL+ 云端 refresh_token 将在约 {days_remaining} 天后过期，请尽快在“设置 -> 设备与服务 -> TCL UDP AC”中重新认证，以免云端控制中断。此提醒可忽略。"
     }
   },
   "options": {

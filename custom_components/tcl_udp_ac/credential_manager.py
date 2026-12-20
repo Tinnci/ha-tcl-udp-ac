@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -24,7 +25,12 @@ from .const import (
     DOMAIN,
     LOGGER,
 )
-from .token_state import access_token_needs_refresh, refresh_token_expired
+from .token_state import (
+    REFRESH_TOKEN_EXPIRY_WARN_SECONDS,
+    access_token_needs_refresh,
+    refresh_token_expired,
+    refresh_token_seconds_remaining,
+)
 
 
 class CloudAuthRejectedError(Exception):
@@ -76,6 +82,38 @@ class CredentialManager:
         self._account_clients[settings] = client
         return client
 
+    def _sync_refresh_expiry_issue(
+        self, entry: Any, refresh_token: str, now: float
+    ) -> None:
+        """Create or clear a warning Repair issue when refresh_token nears expiry."""
+        try:
+            from homeassistant.helpers import issue_registry as ir
+        except ImportError:
+            return
+        entry_id = getattr(entry, "entry_id", None)
+        if not entry_id or self._hass is None:
+            return
+        issue_id = f"refresh_token_expiring_{entry_id}"
+        remaining = refresh_token_seconds_remaining(refresh_token, now)
+        if remaining is not None and 0 < remaining < REFRESH_TOKEN_EXPIRY_WARN_SECONDS:
+            days_left = str(max(1, math.ceil(remaining / 86400)))
+            entry_title = str(getattr(entry, "title", None) or entry_id)
+            ir.async_create_issue(
+                self._hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                is_persistent=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="refresh_token_expiring",
+                translation_placeholders={
+                    "entry_title": entry_title,
+                    "days_remaining": days_left,
+                },
+            )
+        else:
+            ir.async_delete_issue(self._hass, DOMAIN, issue_id)
+
     @staticmethod
     def _value(entry: Any, key: str) -> str:
         return str(entry_value(entry, key, "") or "")
@@ -108,6 +146,7 @@ class CredentialManager:
                 msg = "Manual TCL cloud token was rejected; update authentication"
                 raise ConfigEntryAuthFailed(msg)
             return access_token or None
+        self._sync_refresh_expiry_issue(entry, refresh_token, current_time)
         if (
             not force
             and access_token
@@ -204,6 +243,9 @@ class CredentialManager:
             new_data[CONF_CLOUD_TOKEN] = tokens.access_token
             if tokens.refresh_token:
                 new_data[CONF_CLOUD_REFRESH_TOKEN] = tokens.refresh_token
+                self._sync_refresh_expiry_issue(
+                    candidate, tokens.refresh_token, time.time()
+                )
             if new_account_id:
                 new_data[CONF_CLOUD_ACCOUNT_ID] = new_account_id
             self._hass.config_entries.async_update_entry(candidate, data=new_data)

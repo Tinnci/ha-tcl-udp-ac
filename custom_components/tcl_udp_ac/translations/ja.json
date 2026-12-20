@@ -152,6 +152,10 @@
     "command_not_sent": {
       "title": "TCL エアコンのコマンドを送信できませんでした",
       "description": "ローカル UDP と TCL+ クラウドのどちらもコマンドを受け付けませんでした。ネットワークとクラウドの状態を確認し、統合の診断情報をダウンロードしてください。"
+    },
+    "refresh_token_expiring": {
+      "title": "TCL+ ログイントークンの有効期限が近づいています（残り {days_remaining} 日）",
+      "description": "{entry_title} の TCL+ クラウド refresh_token は約 {days_remaining} 日後に期限切れになります。設定 -> デバイスとサービス -> TCL UDP AC で再認証してください。この警告は無視できます。"
     }
   },
   "options": {

@@ -152,6 +152,10 @@
     "command_not_sent": {
       "title": "TCL AC command could not be sent",
       "description": "Neither the local UDP transport nor TCL+ cloud accepted the command. Check network and cloud availability, then download the integration diagnostics to inspect the transport attempts."
+    },
+    "refresh_token_expiring": {
+      "title": "TCL+ login token expiring soon ({days_remaining} days left)",
+      "description": "The TCL+ cloud refresh token for {entry_title} will expire in about {days_remaining} day(s). Re-authenticate soon in Settings -> Devices & Services -> TCL UDP AC to avoid losing cloud control."
     }
   },
   "options": {
