@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import aiohttp
 
@@ -147,7 +147,7 @@ class CloudClient:
     _HALF_C_IN_F = 0.5 * 9 / 5
     # F-series control-panel fault identifiers. TCL reports these as numeric
     # items in ``errorCode``; the panel presents the corresponding short code.
-    _TSL_FAULT_CODES = {
+    _TSL_FAULT_CODES: ClassVar[dict[int, str]] = {
         1: "E0",
         2: "EC",
         3: "E3",
