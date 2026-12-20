@@ -52,6 +52,7 @@ class TclUdpEntity(CoordinatorEntity[TclUdpDataUpdateCoordinator]):
         entry = coordinator.config_entry
         self._attr_has_entity_name = True
         self._attr_unique_id = device_id
+        room = entry_value(entry, CONF_DEVICE_ROOM, None)
         device_info = DeviceInfo(
             identifiers={
                 (
@@ -64,10 +65,8 @@ class TclUdpEntity(CoordinatorEntity[TclUdpDataUpdateCoordinator]):
             or "TCL Air Conditioner",
             manufacturer="TCL",
             model=entry_value(entry, CONF_DEVICE_MODEL, None) or "UDP AC",
+            suggested_area=room or None,
         )
-        room = entry_value(entry, CONF_DEVICE_ROOM, None)
-        if room:
-            device_info["suggested_area"] = room
         self._attr_device_info = device_info
 
     def _publication_state(self) -> tuple:
