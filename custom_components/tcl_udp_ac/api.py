@@ -1534,33 +1534,19 @@ class TclUdpApiClient:
 
     @staticmethod
     def _fahrenheit_to_celsius(temp_f: float) -> float:
-        return (temp_f - 32.0) / 1.8
+        return LegacyTemperatureCodec.fahrenheit_to_celsius(temp_f)
 
     @staticmethod
     def _celsius_to_fahrenheit(temp_c: float) -> float:
-        return temp_c * 1.8 + 32.0
+        return LegacyTemperatureCodec.celsius_to_fahrenheit(temp_c)
 
     @classmethod
     def _map_set_temp(cls, temp_c: float) -> tuple[int, int]:
         """Map Celsius input to protocol setTemp integer + degreeH flag."""
-        desired_c_rounded = round(temp_c * 2) / 2
-        base_f = round(cls._celsius_to_fahrenheit(temp_c))
-
-        best: tuple[float, float, float, int, int] | None = None
-        for f_int in range(base_f - 3, base_f + 4):
-            for degree_half in (0, 1):
-                c_val = cls._fahrenheit_to_celsius(f_int) + 0.5 * degree_half
-                c_rounded = round(c_val * 2) / 2
-                diff = abs(c_rounded - desired_c_rounded)
-                diff_raw = abs(c_val - temp_c)
-                diff_f = abs(f_int - cls._celsius_to_fahrenheit(temp_c))
-                candidate = (diff, diff_raw, diff_f, f_int, degree_half)
-                if best is None or candidate < best:
-                    best = candidate
-
-        if best is None:
-            return round(cls._celsius_to_fahrenheit(temp_c)), 0
-        return best[3], best[4]
+        temp_str, degree_half_str = LegacyTemperatureCodec.encode(
+            temp_c, fallback_celsius=temp_c
+        )
+        return int(temp_str), int(degree_half_str)
 
     async def async_set_fan_speed(self, speed_str: str) -> CommandReceipt | None:
         """Set fan speed (expects 'high', 'middle', 'low', or 'auto')."""
