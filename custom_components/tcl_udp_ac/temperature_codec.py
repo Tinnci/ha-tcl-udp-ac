@@ -44,7 +44,7 @@ class LegacyTemperatureCodec:
         desired_c_rounded = round(target * 2) / 2
         base_f = round(cls.celsius_to_fahrenheit(target))
 
-        best: tuple[float, float, float, int, int] | None = None
+        best: tuple[float, int, float, float, int, int] | None = None
         for f_int in range(base_f - 3, base_f + 4):
             for degree_half in (0, 1):
                 c_val = cls.fahrenheit_to_celsius(f_int) + 0.5 * degree_half

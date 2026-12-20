@@ -42,7 +42,8 @@ class TokenManager:
         self._credential_manager = credential_manager or CredentialManager(
             hass,
             session,
-            account_client_factory=lambda settings: self._account_client(settings),
+            # Late-bind so tests/subclasses can override _account_client after init.
+            account_client_factory=lambda settings: self._account_client(settings),  # noqa: PLW0108
         )
 
     def _account_client(self, settings: AuthSettings) -> AccountClient:

@@ -13,11 +13,13 @@ def _format_fields(fields: dict[str, Any]) -> str:
             continue
         if isinstance(value, BaseException):
             detail = str(value).strip()
-            value = (
+            formatted = (
                 f"{type(value).__name__}: {detail}"
                 if detail
                 else type(value).__name__
             )
+            parts.append(f"{key}={formatted}")
+            continue
         parts.append(f"{key}={value}")
     return ", ".join(parts)
 
