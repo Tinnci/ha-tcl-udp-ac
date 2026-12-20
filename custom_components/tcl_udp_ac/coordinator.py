@@ -342,9 +342,9 @@ class TclUdpDataUpdateCoordinator(DataUpdateCoordinator):
                 or now_mono - last_stats_at >= ENERGY_STATS_MIN_INTERVAL
             ):
                 stats = await client.async_fetch_cloud_energy_statistics()
+                self._last_stats_fetch_at = now_mono
                 if stats:
                     self._cached_energy_statistics = stats
-                    self._last_stats_fetch_at = now_mono
             else:
                 stats = getattr(self, "_cached_energy_statistics", None)
             if stats:
