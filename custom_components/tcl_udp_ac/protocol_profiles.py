@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, ClassVar
 
 from .command_bundles import CaptureEvidence, CommandTransport, TclCommandBundle
 from .const import MODE_AUTO, MODE_COOL, MODE_DEHUMI, MODE_FAN, MODE_HEAT
@@ -83,6 +83,8 @@ class DeviceCapabilities:
     diagnostic_sensors: tuple[DiagnosticSensorCapability, ...] = ()
     binary_diagnostics: tuple[BinaryDiagnosticCapability, ...] = ()
     numbers: tuple[NumberCapability, ...] = ()
+    min_temp: float = 16.0
+    max_temp: float = 31.0
     target_temp_step_c: float = 0.5
     target_temp_tolerance_c: float = 0.15
 
@@ -147,6 +149,7 @@ DEFAULT_CAPABILITIES = DeviceCapabilities(
 LEGACY_2743138_CAPABILITIES = DeviceCapabilities(
     experimental_hvac_modes=(MODE_FAN,),
     switches=_default_switch_capabilities(),
+    max_temp=30.0,
     target_temp_tolerance_c=LegacyTemperatureCodec.REPORT_TOLERANCE_C,
 )
 
@@ -749,7 +752,7 @@ class Legacy2743138Profile(ProtocolProfile):
 class Tsl1112013595NProfile(ProtocolProfile):
     """Static-analysis-derived TSL profile for product 1112013595N."""
 
-    _MODE_TO_WORK_MODE = {
+    _MODE_TO_WORK_MODE: ClassVar[dict[str, int]] = {
         MODE_COOL: 1,
         MODE_DEHUMI: 2,
         MODE_FAN: 3,

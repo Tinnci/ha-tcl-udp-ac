@@ -184,6 +184,8 @@ class TclUdpClimate(TclUdpEntity, ClimateEntity):
         self._attr_name = None
         self._attr_unique_id = self._entity_unique_id("climate")
         capabilities = self._capabilities()
+        self._attr_min_temp = capabilities.min_temp
+        self._attr_max_temp = capabilities.max_temp
         features = (
             ClimateEntityFeature.TARGET_TEMPERATURE
             | ClimateEntityFeature.TURN_ON

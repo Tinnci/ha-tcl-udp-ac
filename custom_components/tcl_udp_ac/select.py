@@ -86,7 +86,7 @@ class TclUdpBeepPolicySelect(TclUdpEntity, RestoreEntity, SelectEntity):
     _attr_entity_category = EntityCategory.CONFIG
     _attr_translation_key = "beep_policy"
     _attr_icon = "mdi:volume-off"
-    _attr_options = list(BEEP_POLICIES)
+    _attr_options = list(BEEP_POLICIES)  # noqa: RUF012
 
     def __init__(self, coordinator: TclUdpDataUpdateCoordinator) -> None:
         """Initialize the beep policy selector."""
