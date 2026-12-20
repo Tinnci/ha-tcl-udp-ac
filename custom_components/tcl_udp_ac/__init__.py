@@ -111,6 +111,15 @@ async def async_setup_entry(
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
+    async def _handle_stop(_event: object) -> None:
+        await coordinator.async_cancel_confirmation_tasks()
+
+    bus = getattr(hass, "bus", None)
+    if bus is not None and hasattr(bus, "async_listen_once"):
+        entry.async_on_unload(
+            bus.async_listen_once("homeassistant_stop", _handle_stop)
+        )
+
     return True
 
 
