@@ -43,6 +43,8 @@ class PendingCommand:
 class CommandTracker:
     """Track multiple pending commands without overwriting prior commands."""
 
+    MAX_PENDING_COMMANDS = 64
+
     def __init__(self) -> None:
         """Initialize an empty per-device tracker."""
         self._sequence = 0
@@ -64,6 +66,9 @@ class CommandTracker:
             started_at=time.monotonic() if started_at is None else started_at,
             status_tolerances=dict(receipt.status_tolerances),
         )
+        while len(self._pending) > self.MAX_PENDING_COMMANDS:
+            oldest_key = next(iter(self._pending))
+            self._pending.pop(oldest_key, None)
         return command_id
 
     def pending(self, command_id: str | None = None) -> PendingCommand | None:

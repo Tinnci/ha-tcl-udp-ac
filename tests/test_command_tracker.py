@@ -63,6 +63,31 @@ class CommandTrackerTest(unittest.TestCase):
         self.assertEqual(pending["entity_id"], "climate.bedroom_ac")
         self.assertEqual(pending["context_id"], "roommind-cycle-1")
 
+    def test_evicts_oldest_pending_commands_past_cap(self) -> None:
+        """Keep tracker memory bounded when devices stop confirming commands."""
+        tracker = self.commands.CommandTracker()
+        ids = [
+            tracker.record(
+                self.receipt("temperature:set:heat", {"target_temp": 20.0 + idx * 0.5})
+            )
+            for idx in range(tracker.MAX_PENDING_COMMANDS + 5)
+        ]
+
+        self.assertIsNone(tracker.pending(ids[0]))
+        self.assertIsNone(tracker.pending(ids[4]))
+        self.assertIsNotNone(tracker.pending(ids[5]))
+        self.assertIsNotNone(tracker.pending(ids[-1]))
+
+    def test_confirmation_group_coalesces_hvac_setpoints(self) -> None:
+        """Mode, temperature, and power commands share the superseding setpoint group."""
+        from custom_components.tcl_udp_ac.coordinator import TclUdpDataUpdateCoordinator
+
+        self.assertEqual(TclUdpDataUpdateCoordinator._confirmation_group("mode:cool"), "hvac_setpoint")
+        self.assertEqual(TclUdpDataUpdateCoordinator._confirmation_group("mode:heat"), "hvac_setpoint")
+        self.assertEqual(TclUdpDataUpdateCoordinator._confirmation_group("temperature:set:heat"), "hvac_setpoint")
+        self.assertEqual(TclUdpDataUpdateCoordinator._confirmation_group("power:off"), "hvac_setpoint")
+        self.assertEqual(TclUdpDataUpdateCoordinator._confirmation_group("swing:set"), "swing:set")
+
 
 if __name__ == "__main__":
     unittest.main()

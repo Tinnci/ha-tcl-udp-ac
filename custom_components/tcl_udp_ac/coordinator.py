@@ -365,6 +365,21 @@ class TclUdpDataUpdateCoordinator(DataUpdateCoordinator):
             self._status_update_event = event
         return event
 
+    @staticmethod
+    def _confirmation_group(intent: str) -> str:
+        """Group mutually superseding HVAC intents so stale polls are coalesced."""
+        if intent.startswith(("mode:", "temperature:set", "power:")):
+            return "hvac_setpoint"
+        return intent
+
+    def _confirmation_command_ids(self) -> dict[str, str | None]:
+        """Return or lazily create the group -> command_id map for active polls."""
+        cmd_ids = getattr(self, "_background_confirmation_command_ids", None)
+        if cmd_ids is None:
+            cmd_ids = {}
+            self._background_confirmation_command_ids = cmd_ids
+        return cmd_ids
+
     def _confirmation_tasks(self) -> dict[str, asyncio.Task[Any]]:
         """Return or lazily create the active background confirmation map."""
         tasks = getattr(self, "_background_confirmation_tasks", None)
@@ -380,6 +395,9 @@ class TclUdpDataUpdateCoordinator(DataUpdateCoordinator):
             guard_task.cancel()
             await asyncio.gather(guard_task, return_exceptions=True)
         tasks = getattr(self, "_background_confirmation_tasks", None)
+        cmd_ids = getattr(self, "_background_confirmation_command_ids", None)
+        if cmd_ids:
+            cmd_ids.clear()
         if not tasks:
             return
         pending_tasks = list(tasks.values())
@@ -619,10 +637,15 @@ class TclUdpDataUpdateCoordinator(DataUpdateCoordinator):
             and timeout > COMMAND_FOREGROUND_CONFIRMATION_TIMEOUT
         )
         tasks = self._confirmation_tasks()
-        if can_background and intent in tasks:
-            old_task = tasks.pop(intent, None)
+        cmd_ids = self._confirmation_command_ids()
+        group = self._confirmation_group(intent)
+        if can_background and group in tasks:
+            old_task = tasks.pop(group, None)
+            old_command_id = cmd_ids.pop(group, None)
             if old_task is not None and not old_task.done():
                 old_task.cancel()
+            if old_command_id is not None and old_command_id != command_id:
+                self._clear_pending_command(client, old_command_id)
 
         now_start = time.monotonic()
         deadline = now_start + timeout
@@ -680,11 +703,13 @@ class TclUdpDataUpdateCoordinator(DataUpdateCoordinator):
                         context_id=context_id,
                     )
                 )
-                tasks[intent] = task
+                tasks[group] = task
+                cmd_ids[group] = command_id
 
-                def _cleanup_task(completed: asyncio.Task[Any], key: str = intent) -> None:
+                def _cleanup_task(completed: asyncio.Task[Any], key: str = group) -> None:
                     if tasks.get(key) is completed:
                         tasks.pop(key, None)
+                        cmd_ids.pop(key, None)
 
                 task.add_done_callback(_cleanup_task)
                 return False
