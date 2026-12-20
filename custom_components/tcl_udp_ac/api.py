@@ -956,12 +956,7 @@ class CloudClient:
                     )
                     return None
         except (TimeoutError, aiohttp.ClientError) as exc:
-            detail = str(exc).strip()
-            log_warning(
-                LOGGER,
-                "cloud_status_request_failed",
-                error=f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__,
-            )
+            log_warning(LOGGER, "cloud_status_request_failed", error=exc)
             return None
 
         try:
