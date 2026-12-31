@@ -260,3 +260,32 @@ class BeepPolicyTests(unittest.TestCase):
                 self.assertEqual(client.async_set_beep.await_count, 2)
 
         asyncio.run(_run())
+
+    def test_drift_guard_skips_when_power_is_off(self) -> None:
+        async def _run() -> None:
+            client = MagicMock()
+            client.async_set_beep = AsyncMock(return_value=None)
+            client.async_set_feature = AsyncMock(return_value=None)
+            client.set_beep_policy = MagicMock()
+            entry = SimpleNamespace(
+                entry_id="e4",
+                domain="tcl_udp_ac",
+                data={"cloud_product_key": "d5Vvdz7VpPWEXmcm"},
+                options={},
+                runtime_data=SimpleNamespace(session=None, client=client),
+            )
+            created_tasks: list[asyncio.Task[None]] = []
+            hass = SimpleNamespace(
+                async_create_task=lambda coro: created_tasks.append(asyncio.create_task(coro)) or created_tasks[-1]
+            )
+            coord = self.coord_mod.TclUdpDataUpdateCoordinator(
+                hass=hass, logger=MagicMock(), name="tcl_udp_ac", config_entry=entry
+            )
+            coord.async_set_updated_data = MagicMock()
+            coord.set_beep_policy("always_silent")
+
+            await coord.async_handle_status_update({"power": False, "beep": True})
+            self.assertEqual(len(created_tasks), 0)
+            client.async_set_beep.assert_not_awaited()
+
+        asyncio.run(_run())

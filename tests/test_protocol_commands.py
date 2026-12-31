@@ -505,7 +505,7 @@ class EntityCommandTest(unittest.TestCase):
         self.assertEqual(receipt.expected_status, {"mode": "cool", "target_temp": 22.0})
         self.assertEqual(
             tracker.pending(command_id).as_dict()["status_tolerances"],
-            {"target_temp": 0.25},
+            {"target_temp": 0.6},
         )
 
     def test_tsl_temperature_retains_native_celsius_confirmation_precision(

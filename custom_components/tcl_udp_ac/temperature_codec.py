@@ -11,6 +11,9 @@ class LegacyTemperatureCodec:
     # Integer Fahrenheit plus the half-Celsius flag can report a nominal
     # half-degree target up to 0.2 C away after decoding to one decimal place.
     REPORT_TOLERANCE_C = 0.25
+    # Legacy cloud echoes (e.g. device 2743138 / d5Vvdz7VpPWEXmcm) can stay
+    # snapped on a 1 F (~0.56 C) grid (25.0 -> 25.6, 24.0 -> 24.4, 29.5 -> 29.0).
+    LEGACY_STATUS_CONFIRM_TOLERANCE_C = 0.6
 
     @classmethod
     def normalize(cls, temp_c: float | None, *, fallback_celsius: float) -> float:

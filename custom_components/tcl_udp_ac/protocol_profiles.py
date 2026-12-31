@@ -150,7 +150,7 @@ LEGACY_2743138_CAPABILITIES = DeviceCapabilities(
     experimental_hvac_modes=(MODE_FAN,),
     switches=_default_switch_capabilities(),
     max_temp=30.0,
-    target_temp_tolerance_c=LegacyTemperatureCodec.REPORT_TOLERANCE_C,
+    target_temp_tolerance_c=LegacyTemperatureCodec.LEGACY_STATUS_CONFIRM_TOLERANCE_C,
 )
 
 TSL_1112013595N_CAPABILITIES = DeviceCapabilities(
@@ -675,7 +675,9 @@ class Legacy2743138Profile(ProtocolProfile):
                     ),
                 },
                 status_tolerances={
-                    "target_temp": LegacyTemperatureCodec.REPORT_TOLERANCE_C
+                    "target_temp": (
+                        LegacyTemperatureCodec.LEGACY_STATUS_CONFIRM_TOLERANCE_C
+                    )
                 },
             )
 
@@ -727,7 +729,7 @@ class Legacy2743138Profile(ProtocolProfile):
                 ),
             },
             status_tolerances={
-                "target_temp": LegacyTemperatureCodec.REPORT_TOLERANCE_C
+                "target_temp": LegacyTemperatureCodec.LEGACY_STATUS_CONFIRM_TOLERANCE_C
             },
         )
 

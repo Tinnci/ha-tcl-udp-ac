@@ -88,6 +88,8 @@ class TclUdpDataUpdateCoordinator(DataUpdateCoordinator):
         """Re-mute device beep if hardware drifted to ON while always_silent."""
         if not status or self.beep_policy != BEEP_POLICY_ALWAYS_SILENT:
             return
+        if status.get("power") is False:
+            return
         entry = getattr(self, "config_entry", None)
         if entry is None:
             return
